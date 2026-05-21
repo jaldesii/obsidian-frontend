@@ -3,13 +3,13 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
- "scripts": {
-  "dev": "vite",
-  "build": "vite build --emptyOutDir",
-  "preview": "vite preview",
-  "vercel-build": "vite build"
-},
-"dependencies": {
+  "scripts": {
+    "dev": "vite",
+    "build": "node ./node_modules/vite/bin/vite.js build",
+    "preview": "vite preview",
+    "vercel-build": "node ./node_modules/vite/bin/vite.js build"
+  },
+  "dependencies": {
     "peerjs": "^1.5.5",
     "react": "^19.2.6",
     "react-dom": "^19.2.6",
@@ -28,5 +28,9 @@
     "eslint-plugin-react-refresh": "^0.5.2",
     "globals": "^17.6.0",
     "vite": "^8.0.12"
+  },
+  "engines": {
+    "node": "20.x",
+    "npm": "10.x"
   }
 }
