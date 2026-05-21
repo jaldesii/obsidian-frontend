@@ -79,48 +79,98 @@ const ChatPage = () => {
     ]);
   };
 
-  const initConnection = () => {
-    // Connect to your own PeerJS server (same host as signaling server)
-    const serverUrl = new URL(SERVER_URL);
-    const peer = new Peer({
-      host: serverUrl.hostname,
-      port: serverUrl.port || (serverUrl.protocol === "https:" ? 443 : 80),
-      path: "/peerjs",
-      secure: serverUrl.protocol === "https:",
+const initConnection = () => {
+  // Connect to your own PeerJS server (same host as signaling server)
+  const serverUrl = new URL(SERVER_URL);
+  
+  // Add STUN servers for better NAT traversal
+  const peer = new Peer({
+    host: serverUrl.hostname,
+    port: serverUrl.port || (serverUrl.protocol === "https:" ? 443 : 80),
+    path: "/peerjs",
+    secure: serverUrl.protocol === "https:",
+    config: {
+      iceServers: [
+        { urls: "stun:stun.l.google.com:19302" },
+        { urls: "stun:stun1.l.google.com:19302" },
+        { urls: "stun:stun2.l.google.com:19302" },
+        { urls: "stun:stun3.l.google.com:19302" },
+        { urls: "stun:stun4.l.google.com:19302" }
+      ]
+    }
+  });
+  
+  peerRef.current = peer;
+
+  peer.on("open", (myPeerId) => {
+    console.log("My Peer ID:", myPeerId);
+    console.log("Connecting to signaling server:", SERVER_URL);
+    
+    // Socket.io with better connection options
+    const socket = io(SERVER_URL, {
+      transports: ['websocket', 'polling'],
+      reconnection: true,
+      reconnectionAttempts: 10,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 5000,
+      timeout: 20000
     });
-    peerRef.current = peer;
+    
+    socketRef.current = socket;
 
-    peer.on("open", (myPeerId) => {
-      const socket = io(SERVER_URL);
-      socketRef.current = socket;
-
-      socket.on("connect", () => {
-        socket.emit("register", { name: userName, peerId: myPeerId });
-        setStatus("Waiting for peer…");
-      });
-
-      socket.on("peer-found", ({ name, peerId }) => {
-        peerNameRef.current = name;
-        setPeerName(name);
-        setStatus(`Connecting to ${name}…`);
-        const conn = peer.connect(peerId, { reliable: true });
-        connRef.current = conn;
-        setupConnection(conn);
-      });
-
-      socket.on("waiting", () => setStatus("Waiting for peer…"));
+    socket.on("connect", () => {
+      console.log("Connected to signaling server");
+      socket.emit("register", { name: userName, peerId: myPeerId });
+      setStatus("Waiting for peer…");
     });
 
-    peer.on("connection", (conn) => {
+    socket.on("peer-found", ({ name, peerId }) => {
+      console.log("Peer found:", name, peerId);
+      peerNameRef.current = name;
+      setPeerName(name);
+      setStatus(`Connecting to ${name}…`);
+      
+      const conn = peer.connect(peerId, { 
+        reliable: true,
+        config: {
+          iceServers: [
+            { urls: "stun:stun.l.google.com:19302" },
+            { urls: "stun:stun1.l.google.com:19302" }
+          ]
+        }
+      });
+      
       connRef.current = conn;
       setupConnection(conn);
     });
 
-    peer.on("error", (err) => {
-      console.error("PeerJS error:", err);
-      setStatus("Connection error. Please refresh.");
+    socket.on("waiting", () => {
+      console.log("Waiting for peer...");
+      setStatus("Waiting for peer…");
     });
-  };
+    
+    socket.on("connect_error", (error) => {
+      console.error("Socket connection error:", error);
+      setStatus("Connection error. Retrying...");
+    });
+    
+    socket.on("disconnect", () => {
+      console.log("Disconnected from signaling server");
+      setStatus("Disconnected. Reconnecting...");
+    });
+  });
+
+  peer.on("connection", (conn) => {
+    console.log("Incoming connection from:", conn.peer);
+    connRef.current = conn;
+    setupConnection(conn);
+  });
+
+  peer.on("error", (err) => {
+    console.error("PeerJS error:", err);
+    setStatus("Connection error. Please refresh.");
+  });
+};
 
   const setupConnection = (conn) => {
     conn.on("open", () => {
