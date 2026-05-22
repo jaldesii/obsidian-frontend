@@ -6,7 +6,8 @@ import "./ChatPage.scss";
 
 // Set VITE_SERVER_URL in your Vercel environment variables
 // e.g. https://your-app.railway.app
-const SERVER_URL = import.meta.env.VITE_SERVER_URL || "http://localhost:3001";
+// Sa pinaka-top ng ChatPage.jsx
+const SERVER_URL = import.meta.env.VITE_SERVER_URL || "https://obsidian-backend-s8eo.onrender.com";
 
 const ChatPage = () => {
   const location = useLocation();
